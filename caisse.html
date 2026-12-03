@@ -932,6 +932,7 @@ const PRODUCTS = [
   { name: 'Pudding',    price: 3.50, priceUber: 5.50, cat: 'gateau',   icon: '🍮' },
   { name: 'Brigadeiro', price: 3.50, priceUber: 5.50, cat: 'gateau',   icon: '🍩' },
   { name: 'Pannacota',  price: 3.50, priceUber: null, cat: 'gateau',   icon: '🥛' },
+  { name: 'Mousse au chocolat', price: 4, priceUber: 6.50, cat: 'gateau', icon: '🍫' },
   { name: 'Salade de fruit', price: 4, priceUber: null, cat: 'gateau', icon: '🍇' },
   // ★ Brigadeiro Fit : deux SKU selon le canal ★
   // Boutique : vente à l'unité 2,50 € · Uber : duo uniquement 6,50 €
@@ -1415,6 +1416,13 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwenbhjtHVc1ifb2_y63
 // Identifiant de l'appareil — change "Tel1" en "Tel2" sur le deuxième téléphone
 const DEVICE_ID = 'Tel1';
 
+// ── UID unique par vente (anti-doublons côté Apps Script) ────────────
+// Format : "Tel1-<timestamp>-<random6>"
+// L'Apps Script vérifie dans Doublons_Bloques si cet uid a déjà été envoyé.
+function generateUID() {
+  return `${DEVICE_ID}-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
+}
+
 function envoyerLigne(date, heure, name, qty, prix, mode, lieu) {
   const params = new URLSearchParams({
     date:    `${date} ${heure}`,
@@ -1514,6 +1522,8 @@ async function envoyerVersSheets(vente) {
       qty:     qtyItems.join('|'),
       mode:    vente.mode,
       lieu:    vente.lieu,
+      uid:     vente.uid || generateUID(),  // anti-doublons
+      device:  DEVICE_ID,
     });
 
     // Pour Uber/Bolt (et Glovo réglé VIA la plateforme) : ajouter brut, net (×0,631) et commission.
@@ -1563,6 +1573,7 @@ async function validerVente() {
   const _brutMenu = Math.round(getBrutMenu() * 100) / 100;
   const vente = {
     id: Date.now(),
+    uid: generateUID(),  // UID unique anti-doublons côté Apps Script
     date: now.toISOString(),
     items: { ...panier },
     total: getTotal(),
@@ -1743,6 +1754,7 @@ async function annulerDerniereVente() {
       qty:     qty_list,
       mode:    lastVente.mode,
       lieu:    lastVente.lieu,
+      uid:     lastVente.uid ? `annul-${lastVente.uid}` : `annul-${generateUID()}`,
       device:  DEVICE_ID,
       annulation: 'true',
     });
@@ -2099,6 +2111,7 @@ async function encaisserSelection() {
     if (!c) continue;
     const vente = {
       id: Date.now() + Math.floor(Math.random() * 10000),
+      uid: generateUID(),  // UID unique anti-doublons côté Apps Script
       date: new Date().toISOString(),
       items: { ...c.items },
       total: c.total,
