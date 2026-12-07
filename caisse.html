@@ -920,6 +920,7 @@ const PRODUCTS = [
   { name: 'Quiche Lorraine', price: 5, priceUber: 7.90, cat: 'chaud', icon: '🥧' },
   { name: 'Quiche Champignons Roquefort', price: 5, priceUber: 7.90, cat: 'chaud', icon: '🍄' },
   { name: 'Tarte à l\'oignon', price: 5, priceUber: 7.90, cat: 'chaud', icon: '🧅' },
+  { name: 'Empadão', price: 7, priceUber: 11, cat: 'chaud', icon: '🐔' },
   { name: 'Supplément Salade', price: 1, priceUber: null, cat: 'chaud', icon: '🥬' },
   { name: 'Petit Café',      price: 1,   cat: 'chaud',    icon: '☕' },
   { name: 'Grand Café',      price: 1.2, cat: 'chaud',    icon: '☕' },
@@ -1580,6 +1581,7 @@ async function validerVente() {
     mode: modePaiement,
     lieu: lieu,
     synced: false,
+    noted: isPlateforme(lieu),  // auto-noté pour Uber/Bolt/Glovo, false pour bar
     // ── Contexte Glovo cash (pour la ligne Promo + pas de commission) ──
     glovoCash: _isGlovoCash,
     brutMenu: _isGlovoCash ? _brutMenu : null,        // 15,30 (brut Glovo réel)
@@ -1654,6 +1656,11 @@ function renderHisto() {
       ? `<button onclick="resyncer(${v.id})" style="background:var(--red);border:none;color:white;padding:3px 10px;border-radius:100px;font-size:11px;font-weight:700;cursor:pointer;">⚠️ Renvoyer</button>`
       : `<span style="font-size:11px;color:var(--teal);">☁️ Sync</span>`;
 
+    // ── COCHE "NOTÉ" : permet de marquer une vente comme notée/enregistrée ──
+    const notedBtn = v.noted
+      ? `<button onclick="toggleNoteVente(${v.id})" style="background:#0f3d1e;border:1px solid #34d186;color:#34d186;padding:3px 10px;border-radius:100px;font-size:11px;font-weight:700;cursor:pointer;">✅ Noté</button>`
+      : `<button onclick="toggleNoteVente(${v.id})" style="background:#1a1a1a;border:1px solid #666;color:#999;padding:3px 10px;border-radius:100px;font-size:11px;font-weight:700;cursor:pointer;">☐ À noter</button>`;
+
     // Bouton annuler uniquement sur la dernière vente
     const isLast = v.id === todayVentes[todayVentes.length - 1].id;
     const annulerBtn = isLast
@@ -1673,11 +1680,22 @@ function renderHisto() {
         <span>💳 ${v.mode}</span>
         <span>${v.lieu === 'Sur place' ? '🪑' : '🥡'} ${v.lieu}</span>
         ${syncBadge}
+        ${notedBtn}
         ${annulerBtn}
       </div>
     `;
     list.appendChild(div);
   });
+}
+
+// ── TOGGLE "NOTÉ" sur une vente de l'historique (local uniquement) ────
+function toggleNoteVente(id) {
+  const vente = ventes.find(v => v.id === id);
+  if (!vente) return;
+  vente.noted = !vente.noted;
+  localStorage.setItem('ventes', JSON.stringify(ventes));
+  renderHisto();
+  showToast(vente.noted ? '✅ Vente notée' : '☐ Marque retirée');
 }
 
 // ── RESYNC ───────────────────────────────────────────────────────────
@@ -2118,6 +2136,7 @@ async function encaisserSelection() {
       mode: encaissementMode,   // mode choisi à l'encaissement
       lieu: c.lieu,             // Sur place / Emporter
       synced: false,
+      noted: isPlateforme(c.lieu),  // auto-noté pour Uber/Bolt/Glovo, false pour bar
     };
     ventes.push(vente);
     localStorage.setItem('ventes', JSON.stringify(ventes));
